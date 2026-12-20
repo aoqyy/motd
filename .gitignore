@@ -1,6 +1,17 @@
 # personal backups from [export], never commit these
 motd-backup-*.json
 start-backup-*.json
+motd-backup.json
+start-backup.json
+
+# Local design references
+/SPEC.md
+/motd-concept-v2.html
+
+# Local browser verification
+node_modules/
+playwright-report/
+test-results/
 
 # editor
 .vscode/

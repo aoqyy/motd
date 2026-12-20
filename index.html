@@ -1,98 +1,150 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101010">
+  <title>motd — message of the day</title>
   <link rel="icon" href="docs/favicon.svg" type="image/svg+xml">
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>motd</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="apple-touch-icon" href="assets/icons/motd-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="styles/dashboard.css">
+  <link rel="stylesheet" href="styles/widgets.css">
+  <link rel="stylesheet" href="styles/settings.css">
 </head>
 <body>
-  <header class="term">
-    <div class="term__line">
-      <label class="term__prompt" for="cmd" id="path"></label>
-      <div class="cmd-wrap">
-        <span class="cmd-ghost" id="cmd-ghost" aria-hidden="true"></span>
-        <input id="cmd" class="cmd" autocomplete="off" spellcheck="false" autofocus
-               placeholder="type help" aria-label="command">
+  <div class="shell">
+    <header class="term">
+      <div class="term__line">
+        <div class="term__command">
+          <label class="term__prompt" for="cmd" id="path"></label>
+          <div class="cmd-wrap">
+            <span class="cmd-ghost" id="cmd-ghost" aria-hidden="true"></span>
+            <input id="cmd" class="cmd" autocomplete="off" spellcheck="false"
+                   placeholder="type help" aria-label="Terminal command">
+          </div>
+        </div>
+        <div class="term__tools">
+          <button type="button" class="btn" id="install-btn" hidden>Install</button>
+          <button type="button" class="btn" id="edit-mode-btn">Edit modes</button>
+          <button type="button" class="btn" id="settings-btn">Settings</button>
+        </div>
       </div>
-      <span class="badge" id="demo-badge" hidden>demo</span>
-      <button class="btn" id="settings-btn">[settings]</button>
-    </div>
-    <pre class="term__output" id="output" aria-live="polite"></pre>
-  </header>
+      <pre class="term__output" id="output" aria-live="polite"></pre>
+    </header>
 
-  <main class="grid">
-    <section class="card card--wide" id="clock"></section>
-    <section class="card" id="progress"></section>
-    <section class="card" id="deadlines"></section>
-    <section class="card" id="weather"></section>
-    <section class="card" id="links"></section>
-    <section class="card card--wide" id="activity"></section>
-  </main>
+    <nav class="mode-bar" id="modes" aria-label="Dashboard modes"></nav>
+    <main class="grid" id="dashboard" aria-label="Dashboard"></main>
+    <footer>
+      <span>motd / message of the day</span>
+      <span><span id="demo-badge" hidden>Demo data · </span><span id="connection" role="status">Local first</span> · made by aoki</span>
+    </footer>
+  </div>
 
-  <dialog id="settings">
+  <dialog id="settings" aria-labelledby="settings-title">
     <form method="dialog" class="settings">
-      <h2>settings</h2>
-
-      <label>name
-        <input name="username" maxlength="20" autocomplete="off">
-      </label>
-
-      <label>city
-        <input name="city" autocomplete="off">
-      </label>
-
-      <label>deadlines <span class="muted">// date | title, one per line</span>
-        <textarea name="deadlines" rows="4" placeholder="2026-12-25 | exam"></textarea>
-      </label>
-
-      <label>links <span class="muted">// title | url, one per line</span>
-        <textarea name="links" rows="4" placeholder="github | github.com"></textarea>
-      </label>
-
-      <label>link brackets
-        <select name="linkStyle">
-          <option value="[]">[github]</option>
-          <option value="{}">{github}</option>
-        </select>
-      </label>
-
-      <label>prefixes <span class="muted">// key | url with %s, one per line</span>
-        <textarea name="prefixes" rows="3" placeholder="so | https://stackoverflow.com/search?q=%s"></textarea>
-      </label>
-
-      <label>github <span class="muted">// username for the activity grid</span>
-        <input name="github" autocomplete="off" placeholder="aoqyy">
-      </label>
-
+      <h2 id="settings-title">Settings</h2>
+      <fieldset>
+        <legend>Appearance</legend>
+        <div class="settings__columns">
+          <label>Theme
+            <select name="theme"><option value="auto">System</option><option value="dark">Dark</option><option value="light">Light</option></select>
+          </label>
+          <label>Interface scale
+            <select name="scale"><option value="85">85%</option><option value="100">100%</option><option value="115">115%</option><option value="130">130%</option><option value="150">150%</option></select>
+          </label>
+          <label>Mode on startup <select name="startupMode"></select></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Dashboard data</legend>
+        <div class="settings__columns">
+          <label>Name <input name="username" maxlength="20" autocomplete="off"></label>
+          <label>Weather city <input name="city" maxlength="100" autocomplete="off"></label>
+          <label>GitHub username <input name="github" autocomplete="off"></label>
+        </div>
+        <h3>Milestones</h3>
+        <div id="milestone-settings"></div>
+        <button type="button" class="btn" id="add-milestone">Add milestone</button>
+        <details id="archive-settings">
+          <summary>Completed milestones</summary>
+          <ul id="archive-list"></ul>
+        </details>
+      </fieldset>
+      <fieldset>
+        <legend>Terminal and links</legend>
+        <label>Saved links <span class="muted">One per line. Title | URL</span>
+          <textarea name="links" rows="3" placeholder="github | github.com"></textarea>
+        </label>
+        <label>Link brackets
+          <select name="linkStyle"><option value="[]">[github]</option><option value="{}">{github}</option></select>
+        </label>
+        <label>Search prefixes <span class="muted">One per line. Key | URL with %s</span>
+          <textarea name="prefixes" rows="3" placeholder="so | https://stackoverflow.com/search?q=%s"></textarea>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Backups</legend>
+        <div class="settings__row">
+          <button type="button" class="btn" id="export-btn">Export JSON</button>
+          <button type="button" class="btn" id="import-btn">Import JSON</button>
+          <button type="button" class="btn" id="reset-btn">Reset settings</button>
+          <button type="button" class="btn" id="reset-data-btn">Reset dashboard data</button>
+          <input type="file" id="import-file" accept=".json,application/json" hidden>
+        </div>
+      </fieldset>
+      <p class="form-status" id="settings-status" role="status"></p>
       <div class="settings__row">
-        <button type="button" class="btn" id="export-btn">[export]</button>
-        <button type="button" class="btn" id="import-btn">[import]</button>
-        <button type="button" class="btn" id="reset-btn">[reset]</button>
-        <input type="file" id="import-file" accept=".json" hidden>
+        <button type="submit" class="btn" value="cancel" formnovalidate>Cancel</button>
+        <button type="button" class="btn btn--main" id="save-btn">Save settings</button>
       </div>
+    </form>
+  </dialog>
 
+  <dialog id="mode-editor" aria-labelledby="editor-title">
+    <form method="dialog" class="settings">
+      <h2 id="editor-title">Edit modes</h2>
+      <label>Mode <select id="edit-mode"></select></label>
       <div class="settings__row">
-        <button value="cancel" class="btn">[cancel]</button>
-        <button type="button" class="btn btn--main" id="save-btn">[save]</button>
+        <button type="button" class="btn" id="new-mode">New</button>
+        <button type="button" class="btn" id="duplicate-mode">Duplicate</button>
+        <button type="button" class="btn" id="reset-mode">Reset preset</button>
+        <button type="button" class="btn" id="delete-mode">Delete</button>
+      </div>
+      <label>Mode name <input id="mode-name" maxlength="30" required></label>
+      <div id="widget-editor"></div>
+      <div class="settings__row">
+        <select id="new-widget" aria-label="Widget to add"></select>
+        <button type="button" class="btn" id="add-widget">Add widget</button>
+      </div>
+      <p class="form-status" id="editor-status" role="status"></p>
+      <div class="settings__row">
+        <button type="submit" class="btn" value="cancel" formnovalidate>Cancel</button>
+        <button type="button" class="btn btn--main" id="save-mode">Save modes</button>
       </div>
     </form>
   </dialog>
 
   <script src="data.example.js"></script>
+  <script src="core/modes.js"></script>
   <script src="storage.js"></script>
+  <script src="core/fullscreen.js"></script>
+  <script src="core/registry.js"></script>
   <script src="widgets/clock.js"></script>
   <script src="widgets/progress.js"></script>
   <script src="widgets/deadlines.js"></script>
   <script src="widgets/links.js"></script>
   <script src="widgets/weather.js"></script>
   <script src="widgets/activity.js"></script>
-  <script src="widgets/summary.js"></script>
+  <script src="widgets/releases.js"></script>
+  <script src="widgets/scratchpad.js"></script>
+  <script src="ascii/scenes.js"></script>
+  <script src="ascii/engine.js"></script>
   <script src="app.js"></script>
   <script src="settings.js"></script>
+  <script src="mode-editor.js"></script>
   <script src="terminal.js"></script>
+  <script src="pwa.js"></script>
 </body>
 </html>

@@ -26,7 +26,7 @@ function initProgress(el) {
   el.innerHTML = `<h2>progress</h2><pre class="progress"></pre>`;
 }
 
-function renderProgress(el, data, now) {
+function renderProgress(el, now) {
   el.querySelector(".progress").textContent = periods(now)
     .map(([label, start, end]) => {
       const f = (now - start) / (end - start);
@@ -34,4 +34,9 @@ function renderProgress(el, data, now) {
       return `${label.padEnd(6)} ${bar(f)} ${pct}%`;
     })
     .join("\n");
+}
+
+function createProgress(el) {
+  initProgress(el);
+  return timedWidget(() => renderProgress(el, new Date()), { interval: () => 60000 });
 }

@@ -1,123 +1,77 @@
-<p align="center">
-  <img src="docs/banner.svg" alt="motd: message of the day" width="800">
-</p>
+# motd · message of the day
 
-<p align="center">
-  <a href="https://aoqyy.github.io/motd/"><img src="https://img.shields.io/badge/demo-live-000?style=flat-square" alt="live demo"></a>
-  <a href="https://github.com/aoqyy/motd/releases/latest"><img src="https://img.shields.io/github/v/release/aoqyy/motd?style=flat-square&color=000&label=release" alt="latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/aoqyy/motd?style=flat-square&color=000" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/vanilla-JavaScript-000?style=flat-square&logo=javascript" alt="vanilla JavaScript">
-  <img src="https://img.shields.io/badge/dependencies-0-000?style=flat-square" alt="zero dependencies">
-  <img src="https://img.shields.io/badge/hosted_on-GitHub_Pages-000?style=flat-square&logo=github" alt="hosted on GitHub Pages">
-  <a href="https://github.com/aoqyy/motd/commits/main"><img src="https://img.shields.io/github/last-commit/aoqyy/motd?style=flat-square&color=000" alt="last commit"></a>
-</p>
+A local-first ambient dashboard for a second monitor, with a working terminal. MOTD runs as a static site with no build step or runtime JavaScript dependencies.
 
-<p align="center">
-  <a href="#terminal">Terminal</a> ·
-  <a href="#widgets">Widgets</a> ·
-  <a href="#privacy">Privacy</a> ·
-  <a href="#usage">Usage</a> ·
-  <a href="#roadmap">Roadmap</a>
-</p>
+![MOTD 2.0 trailer showing the four presets and fullscreen Wave](docs/black_trailer.gif)
 
-**m**essage **o**f **t**he **d**ay: a minimal terminal-style start page for your browser.
-Type commands, search anything, keep your deadlines, weather, links and GitHub activity in one place.
-No accounts, no server, no analytics: your data is stored locally in your browser.
+## Run MOTD
 
-**[→ live demo](https://aoqyy.github.io/motd/)**
+Open `index.html` directly for a quick local preview. Serve the repository on localhost to test offline mode and installation.
 
-![motd trailer](docs/black_trailer.gif)
+```sh
+npx http-server . -a 127.0.0.1 -p 8000
+```
+
+Open [MOTD on localhost](http://127.0.0.1:8000/). The same files can be served over HTTPS from a GitHub Pages project subdirectory.
+
+MOTD starts in Idle. Use the mode buttons or type `mode study`, `mode gaming` or `mode dev`. **Edit modes** opens the layout editor for creating, duplicating, renaming, and deleting custom modes, resetting presets, and changing widgets and their sizes. **Settings** covers appearance, startup mode, saved data and backups.
+
+| Preset | Composition |
+| --- | --- |
+| [Idle](docs/screenshots/idle.png) | Large local clock, Orbit, upcoming milestones and compact weather |
+| [Study](docs/screenshots/study.png) | Large milestone countdowns, the prototype’s Wave, a scratchpad and time progress |
+| [Gaming](docs/screenshots/gaming.png) | Large Vortex, compact clock, quick links and milestones |
+| [Dev](docs/screenshots/dev.png) | GitHub releases, a 3D ASCII torus, compact clock and optional contribution activity |
+
+### Widgets
+
+- **World Clock** offers digital and flip displays, 12- or 24-hour time, optional seconds, additional IANA time zones such as `Asia/Tokyo`, and fullscreen.
+- **Milestones** show dated events, countdowns, descriptions and overdue states. Use Settings to edit events or restore completed ones. The archive is also available as a widget option.
+- **ASCII** offers Orbit, Wave, Vortex, Torus, Wireframe Cube, Terrain and Fireflies. Configure speed, characters, density, quality, brightness and intensity per mode. Use **Expand** for fullscreen, **Collapse** or Escape to exit, and **Pause** to hold a frame.
+- **Release Radar** fetches the latest published release for each public GitHub repository on a local watchlist. The widget editor controls the watchlist, refresh interval and description display.
+- **GitHub Activity**, **Weather**, **Scratchpad**, **Quick Links** and **Time Progress** are optional. Scratchpad edits save locally as you type. Weather, releases and activity can show cached data when offline.
 
 ## Terminal
 
-The header is a real command line. Just start typing, the page is focused on it from the start.
-
-```
-C:\aoki\motd> yt lofi hip hop
+```text
+C:\guest\motd> yt lofi hip hop
 ```
 
-| command                                                   | what it does                                               |
-| --------------------------------------------------------- | ---------------------------------------------------------- |
-| `g` `gh` `yt` `w` `r` `ani` + query                       | search Google, GitHub, YouTube, Wikipedia, Reddit, AniList |
-| `github`                                                  | open a saved link by its name                              |
-| `example.com`                                             | open a url                                                 |
-| anything else                                             | search Google                                              |
-| `add 2026-12-25 exam` / `add +3 report`                   | add a deadline by date or in N days                        |
-| `done exam`                                               | remove a deadline, part of the title is enough             |
-| `undo`                                                    | bring back the last deadline removed with `done`           |
-| `prefix` · `prefix add so <url with %s>` · `prefix rm so` | list, add or remove your own search prefixes               |
-| `activity aoqyy`                                          | show the GitHub contribution grid for a user               |
-| `weather tokyo`                                           | change the city                                            |
-| `name aoki`                                               | change your name                                           |
-| `settings` · `help` · `clear`                             | open settings · show help · clear output                   |
+| Command | Action |
+| --- | --- |
+| `g`, `gh`, `yt`, `w`, `r`, `ani` + query | Search Google, GitHub, YouTube, Wikipedia, Reddit or AniList |
+| `github`, `example.com`, or any other text | Open a saved link, open a URL, or search using the default engine |
+| `add 2026-12-25 exam`, `add +3 report` | Add a milestone on a date or in N days |
+| `done exam`, `undo` | Complete the matching milestone or restore the most recently completed one |
+| `prefix list`, `prefix add so https://stackoverflow.com/search?q=%s`, `prefix rm so` | Manage search prefixes. Custom prefixes can override built-in searches |
+| `activity aoqyy`, `weather tokyo`, `name guest` | Set a GitHub username, weather city or display name |
+| `mode list`, `mode Study`, `widget list` | List or switch modes and list the active widgets |
+| `fullscreen ascii`, `fullscreen clock`, `ascii pause`, `ascii resume` | Control fullscreen and animation |
+| `settings`, `help`, `clear` | Open settings, show help or clear output |
 
-- dim inline suggestions from your history and commands, accept with `Tab` or `→`
-- `↑` `↓` to walk through history
-- `Ctrl+Enter` opens the result in a new tab, `Esc` clears the line
-- press any key anywhere on the page to jump back to the terminal
-- custom prefixes can override built-in ones, e.g. `prefix add g https://duckduckgo.com/?q=%s`
+Press ↑ or ↓ for history, Tab or → to accept a suggestion, Ctrl+Enter (⌘+Enter on macOS) to open the result in a new tab, or Escape to clear the line. Typing on the dashboard focuses the terminal while other controls keep their own keyboard behavior.
 
-## Widgets
+## Install and start with Windows
 
-- **clock**: time, date, a greeting for the time of day and a short summary: weather, what's due today, next deadline
-- **progress**: how much of the day, week, month and year has passed
-- **deadlines**: sorted by date with a countdown, urgent ones highlighted, overdue struck through
-- **weather**: any city via [Open-Meteo](https://open-meteo.com), cached for 30 minutes, works offline with the last known data
-- **links**: your quick links in one row, as `[github]` or `{github}`
-- **activity**: your GitHub contribution grid for the last year, cached for an hour
+1. Open a supported HTTPS or localhost instance in Microsoft Edge. Use **Install** in MOTD if shown, the address-bar install icon, or **Settings and more → More tools → Apps → Install this site as an app**. Chrome also offers installation from its address bar or app menu.
+2. In Edge, open `edge://apps` and select **Details** for MOTD. Choose **Create Desktop shortcut** if you want a shortcut. [Microsoft Edge app installation and shortcuts](https://support.microsoft.com/en-us/edge/install-manage-or-uninstall-apps-in-microsoft-edge)
+3. Turn on **Auto-start on device login** from the app’s Edge details. To use a shortcut with Windows Startup instead, press Win+R, enter `shell:startup`, and copy the app shortcut into the folder. [Windows startup applications](https://support.microsoft.com/en-us/windows/experience/startup-boot/configure-startup-applications-in-windows)
+4. Open the standalone window, drag it to the second screen or move it with Win+Shift+Left/Right, then size it for the monitor. Windows and the browser manage window placement, so reconnecting a monitor or updating the browser can change the position. MOTD restores the last-used mode by default.
 
-Plus a **settings** dialog to edit everything at once, with export / import of a JSON backup.
-Dark and light theme follow your system.
+Open the app online once to cache its shell. Afterwards, the dashboard, terminal commands and editing work offline. Searches and outbound links still require a network connection. When a new shell is available, closing all MOTD windows lets the updated service worker activate.
 
-## Privacy
+## Privacy, migration and backups
 
-Everything you enter is stored only in your browser's `localStorage`. There are no accounts, no server and no analytics.
-The page talks to these services and nothing else:
+Your profile, milestones, links, search prefixes, modes, notes, settings and command history are stored in the browser. At the same URL and in the same profile, MOTD 2 reads existing MOTD or Start data automatically and keeps the original records as a migration fallback. Use **Settings → Export JSON** and **Import JSON** to move between browser profiles or origins. Backups include dashboard content and settings. Command history and caches are browser-local.
 
-- [Open-Meteo](https://open-meteo.com): the city name you set (to find its coordinates) and those coordinates (for the forecast)
-- [github-contributions-api](https://github.com/grubersjoe/github-contributions-api): the GitHub username you set for the activity grid
-- [Google Fonts](https://fonts.google.com): loads the JetBrains Mono font
-- whatever search engine or site you open from the terminal
+Weather requests send the configured city or its coordinates to [Open-Meteo](https://open-meteo.com). Contribution requests send the configured username to [github-contributions-api](https://github.com/grubersjoe/github-contributions-api). Release Radar requests public repository names from the [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release). These requests run while the corresponding widgets are active. JetBrains Mono is bundled under the [SIL Open Font License](assets/fonts/OFL.txt).
 
-The repository only contains code and demo data, so anyone opening the page sees the demo until they add their own data.
-Use `[export]` in settings to back up your data or move it to another browser.
-Imported backups are validated: unknown fields are dropped and only `http(s)` links and prefixes are accepted.
+## Development
 
-## Usage
+- [Architecture and storage](docs/architecture.md)
+- [Verification](docs/verification.md)
+- [MOTD 2.0 release notes](docs/release-notes-v2.md)
 
-1. Open the [live demo](https://aoqyy.github.io/motd/)
-2. Type `name <your name>`, `weather <your city>`, `activity <github username>` and `add +3 something`, or click `[settings]` to fill everything at once
-3. Set the page as your browser's home / startup page, or pin it as a tab
+Game Radar, Now Playing, system telemetry, network monitoring and RSS remain future integrations. The dashboard renders the configured public data or reports when a source is unavailable.
 
-Or run it locally: clone the repo and open `index.html`. No build step, no dependencies.
-
-## Structure
-
-```
-index.html        page layout, terminal and settings dialog
-style.css         all styles
-data.example.js   defaults and demo data
-storage.js        load / save to localStorage
-settings.js       settings dialog, export / import
-terminal.js       command line: commands, search, prefixes, history, suggestions
-app.js            starts widgets and the update loop
-widgets/          one file per widget
-docs/             banner and screenshot for this readme
-```
-
-## Roadmap
-
-- [x] terminal with search prefixes, history and suggestions
-- [x] custom search prefixes
-- [x] GitHub contributions
-- [ ] scratch note
-- [ ] toggle and reorder widgets
-- [ ] typing effect for the greeting
-
-## Credits
-
-Weather by [Open-Meteo](https://open-meteo.com) · contributions by [github-contributions-api](https://github.com/grubersjoe/github-contributions-api) · font [JetBrains Mono](https://www.jetbrains.com/lp/mono/) · badges by [shields.io](https://shields.io)
-
-## License
-
-[MIT](LICENSE)
+[MIT license](LICENSE)

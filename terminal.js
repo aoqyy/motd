@@ -22,6 +22,10 @@ prefix    list | add <key> <url> | rm <key>
 activity  <github username>            show your contribution grid
 weather   <city>                       change city
 name      <name>                       change your name
+mode      [list | <name>]              list or switch modes
+widget    list                         list widgets in this mode
+fullscreen [ascii | clock]             expand the ASCII scene or clock
+ascii     pause | resume               control ASCII motion in this mode
 settings                               open settings
 clear                                  clear this output
 anything else searches google · ↑↓ history · tab or → accepts hint · ctrl+enter opens in a new tab`;
@@ -33,22 +37,15 @@ const output = document.getElementById("output");
 let history = loadHistory();
 let historyPos = history.length;
 
-// deadlines removed with done, newest last; lives until the page reloads
-const undoStack = [];
-
 function loadHistory() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(HISTORY_KEY));
-    return Array.isArray(saved) ? saved.filter((s) => typeof s === "string") : [];
-  } catch {
-    return [];
-  }
+  const saved = readLocal(HISTORY_KEY) ?? readLocal("start:history");
+  return list(saved).filter((entry) => typeof entry === "string").slice(-HISTORY_MAX);
 }
 
 function pushHistory(line) {
   if (history[history.length - 1] !== line) history.push(line);
   history = history.slice(-HISTORY_MAX);
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  cacheLocal(HISTORY_KEY, history);
   historyPos = history.length;
 }
 
@@ -90,31 +87,6 @@ function looksLikeUrl(text) {
   return /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/i.test(text);
 }
 
-function isValidDate(str) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
-  const [y, m, d] = str.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-  return date.getMonth() === m - 1 && date.getDate() === d;
-}
-
-// first change from the terminal turns the demo into the user's own page
-function ensureOwnData() {
-  if (!data.demo) return "";
-  data.deadlines = [];
-  data.links = [];
-  data.github = "";
-  data.demo = false;
-  $("demo-badge").hidden = true;
-  renderLinks($("links"), data);
-  updateActivity($("activity"), data);
-  return "\n→ demo cleared, this page is yours now";
-}
-
-function save() {
-  saveData(data);
-  tick();
-}
-
 const COMMANDS = {
   help: () => HELP,
   clear: () => "",
@@ -127,15 +99,13 @@ const COMMANDS = {
 
   add(args) {
     const [when, ...rest] = args;
-    const title = rest.join(" ");
+    const title = rest.join(" ").slice(0, 200);
     if (!when || !title) return "✗ usage: add <YYYY-MM-DD | +days> <title>";
 
     const date = /^\+\d+$/.test(when) ? daysFromNow(Number(when.slice(1))) : when;
-    if (!isValidDate(date)) return `✗ bad date: ${when}`;
+    if (!calendarDate(date)) return `✗ bad date: ${when}`;
 
-    const note = ensureOwnData();
-    data.deadlines.push({ date, title });
-    save();
+    const note = editData((own) => own.deadlines.push({ date, title }));
     return `✓ added "${title}" · ${whenText(daysLeft(date, new Date()))}${note}`;
   },
 
@@ -153,19 +123,18 @@ const COMMANDS = {
     if (matches.length > 1) return `✗ which one? ${matches.map((d) => d.title).join(", ")}`;
 
     const removed = matches[0];
-    data.deadlines = data.deadlines.filter((d) => d !== removed);
-    undoStack.push(removed);
-    save();
+    const index = data.deadlines.indexOf(removed);
+    const archive = [...state.archive, { ...removed, completedAt: new Date().toISOString() }];
+    editData((own) => own.deadlines.splice(index, 1), { archive });
     return `✓ done: ${removed.title} · undo to bring it back`;
   },
 
   undo() {
-    const restored = undoStack.pop();
-    if (!restored) return "✗ nothing to undo";
+    const { completedAt, ...restored } = state.archive.at(-1) ?? {};
+    if (!completedAt) return "✗ nothing to undo";
 
-    data.deadlines.push(restored);
-    save();
-    const more = undoStack.length ? ` · ${undoStack.length} more to undo` : "";
+    editData((own) => own.deadlines.push(restored), { archive: state.archive.slice(0, -1) });
+    const more = state.archive.length ? ` · ${state.archive.length} more to undo` : "";
     return `✓ restored "${restored.title}" · ${whenText(daysLeft(restored.date, new Date()))}${more}`;
   },
 
@@ -181,14 +150,14 @@ const COMMANDS = {
 
     if (action === "add") {
       if (!key || !url) return "✗ usage: prefix add <key> <url with %s>";
-      if (!/^[a-z0-9-]+$/.test(key)) return "✗ key can only have letters, digits and -";
+      if (!/^[a-z0-9-]{1,20}$/.test(key)) return "✗ key can only have 1–20 letters, digits and -";
       if (Object.hasOwn(COMMANDS, key)) return `✗ "${key}" is a command`;
       if (!url.includes("%s") || !safeUrl(url)) return "✗ url must be http(s) and contain %s";
 
-      const note = ensureOwnData();
-      data.prefixes = data.prefixes.filter((p) => p.key.toLowerCase() !== key);
-      data.prefixes.push({ key, url: safeUrl(url) });
-      save();
+      const note = editData((own) => {
+        own.prefixes = own.prefixes.filter((p) => p.key.toLowerCase() !== key);
+        own.prefixes.push({ key, url: safeUrl(url) });
+      });
       const overrides = Object.hasOwn(BUILTIN_ENGINES, key) ? " (overrides built-in)" : "";
       return `✓ ${key} → ${url}${overrides}${note}`;
     }
@@ -198,8 +167,7 @@ const COMMANDS = {
       if (!isCustomPrefix(key)) {
         return Object.hasOwn(BUILTIN_ENGINES, key) ? `✗ "${key}" is built in` : `✗ no prefix "${key}"`;
       }
-      data.prefixes = data.prefixes.filter((p) => p.key.toLowerCase() !== key);
-      save();
+      editData((own) => { own.prefixes = own.prefixes.filter((p) => p.key.toLowerCase() !== key); });
       const restored = Object.hasOwn(BUILTIN_ENGINES, key) ? ", built-in restored" : "";
       return `✓ removed ${key}${restored}`;
     }
@@ -214,10 +182,8 @@ const COMMANDS = {
     const user = cleanGithubUser(args[0]);
     if (!user) return `✗ not a github username: ${args[0]}`;
 
-    const note = ensureOwnData();
-    data.github = user;
-    save();
-    updateActivity($("activity"), data);
+    const note = editData((own) => { own.github = user; });
+    ensureWidget("activity");
     return `→ loading activity for @${user}${note}`;
   },
 
@@ -225,10 +191,8 @@ const COMMANDS = {
     const city = args.join(" ").slice(0, 100);
     if (!city) return `→ ${data.city.name}`;
 
-    const note = ensureOwnData();
-    data.city = { name: city }; // coordinates are looked up by the weather widget
-    save();
-    updateWeather($("weather"), data);
+    const note = editData((own) => { own.city = { name: city }; });
+    ensureWidget("weather");
     return `→ loading weather for ${city}${note}`;
   },
 
@@ -236,11 +200,38 @@ const COMMANDS = {
     const name = args.join(" ").slice(0, 20);
     if (!name) return "✗ usage: name <name>";
 
-    const note = ensureOwnData();
-    data.name = name;
-    save();
-    $("path").textContent = `C:\\${data.name}\\motd`;
+    const note = editData((own) => { own.name = name; });
     return `✓ hi, ${name}.${note}`;
+  },
+
+  mode(args) {
+    const query = args.join(" ");
+    if (!query || query.toLowerCase() === "list") {
+      return state.preferences.modes.map((mode) =>
+        `${mode.id === activeMode().id ? ">" : " "} ${mode.name}`).join("\n");
+    }
+    if (!selectMode(query)) return `✗ unknown mode: ${query}`;
+    return `→ ${activeMode().name}`;
+  },
+
+  widget(args) {
+    if (args[0] !== "list") return "✗ usage: widget list";
+    return activeMode().widgets.map(({ type }) => WIDGET_NAMES[type]).join("\n") || "No widgets in this mode";
+  },
+
+  ascii(args) {
+    if (!["pause", "resume"].includes(args[0])) return "✗ usage: ascii pause | resume";
+    if (!activeMode().widgets.some((widget) => widget.type === "ascii")) return "✗ add ASCII in Edit modes";
+    return setAsciiPaused(args[0] === "pause") ? `→ ASCII ${args[0] === "pause" ? "paused" : "resumed"}` : "✗ could not save";
+  },
+
+  fullscreen(args) {
+    const target = args[0] ?? (activeMode().widgets.some((widget) => widget.type === "ascii") ? "ascii" : "clock");
+    if (!["ascii", "clock"].includes(target)) return "✗ usage: fullscreen [ascii | clock]";
+    const panel = document.querySelector(`[data-widget="${target}"]`);
+    if (!panel) return `✗ add ${WIDGET_NAMES[target]} in Edit modes`;
+    fullscreen.toggle(panel);
+    return "";
   },
 };
 
@@ -252,8 +243,18 @@ function run(line, newTab) {
   const [head, ...args] = input.split(/\s+/);
   const key = head.toLowerCase();
 
-  if (Object.hasOwn(COMMANDS, key)) {
-    print(COMMANDS[key](args));
+  const existingPrefix = isCustomPrefix(key) && args.length && (
+    (key === "mode" && args[0].toLowerCase() !== "list" && !getMode(args.join(" "))) ||
+    (key === "ascii" && !["pause", "resume"].includes(args[0])) ||
+    (key === "fullscreen" && !["ascii", "clock"].includes(args[0])) ||
+    (key === "widget" && args[0] !== "list")
+  );
+  if (Object.hasOwn(COMMANDS, key) && !existingPrefix) {
+    try { print(COMMANDS[key](args)); }
+    catch (error) {
+      console.warn("MOTD command failed", error);
+      print("✗ could not apply the command. Check browser storage and try again.");
+    }
     return;
   }
 
@@ -279,6 +280,11 @@ function run(line, newTab) {
 // full-line suggestions for what is typed so far
 function completions(value) {
   const lower = value.toLowerCase();
+
+  if (lower.startsWith("mode ")) {
+    return ["mode list", ...state.preferences.modes.map((mode) => `mode ${mode.name}`)]
+      .filter((entry) => entry.toLowerCase().startsWith(lower));
+  }
 
   if (lower.startsWith("done ")) {
     return data.deadlines
@@ -349,6 +355,7 @@ function complete() {
 }
 
 cmdInput.addEventListener("keydown", (e) => {
+  if (e.isComposing) return;
   if (e.key === "Enter") {
     e.preventDefault();
     const line = cmdInput.value;
@@ -356,9 +363,10 @@ cmdInput.addEventListener("keydown", (e) => {
     updateGhost();
     run(line, e.ctrlKey || e.metaKey);
   } else if (e.key === "Tab" && cmdInput.value) {
-    // empty input: let Tab move focus as usual
-    e.preventDefault();
-    complete();
+    if (!e.shiftKey && (suggestion(cmdInput.value) || completions(cmdInput.value).length > 1)) {
+      e.preventDefault();
+      complete();
+    }
   } else if (e.key === "ArrowRight" && cmdInput.selectionStart === cmdInput.value.length) {
     if (acceptHint()) e.preventDefault();
   } else if (e.key === "ArrowUp") {
@@ -384,8 +392,14 @@ cmdInput.addEventListener("focus", updateGhost);
 
 // typing anywhere on the page goes to the terminal
 document.addEventListener("keydown", (e) => {
-  if (document.querySelector("dialog[open]")) return;
-  if (e.target === cmdInput || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === " " && e.target !== document.body) return; // keep space for buttons and links
-  if (e.key.length === 1) cmdInput.focus();
+  if (fullscreen.current() || document.querySelector("dialog[open]")) return;
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.target.closest?.("input, textarea, select, button, a, summary, [contenteditable]")) return;
+  if (e.key.length !== 1 || e.key === " ") return;
+  e.preventDefault();
+  cmdInput.focus();
+  cmdInput.setRangeText(e.key, cmdInput.selectionStart, cmdInput.selectionEnd, "end");
+  updateGhost();
 });
+
+if (matchMedia("(pointer: fine)").matches) cmdInput.focus({ preventScroll: true });

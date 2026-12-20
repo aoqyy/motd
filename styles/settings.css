@@ -1,0 +1,44 @@
+dialog {
+  width: min(48rem, calc(100% - 1.5rem));
+  max-height: min(92dvh, 60rem);
+  padding: clamp(.85rem, 3vw, 1.5rem);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  overscroll-behavior: contain;
+}
+dialog::backdrop { background: rgb(0 0 0 / .7); }
+.settings { display: flex; flex-direction: column; gap: .95rem; }
+.settings h2 { font-size: 1.2rem; font-weight: 500; }
+.settings fieldset { display: grid; gap: .85rem; min-width: 0; border: 1px solid var(--line); padding: .8rem; margin: 0; }
+.settings legend { color: var(--fg); padding-inline: .35rem; }
+.settings h3 { margin: 0; }
+.settings__columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem 1rem; }
+.settings label { display: flex; flex-direction: column; min-width: 0; gap: .3rem; font-size: .86rem; }
+.settings label.settings__check { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.settings label span { font-size: .8rem; }
+.settings :is(input:not([type="checkbox"]), textarea, select) {
+  min-width: 0;
+  width: 100%;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: .42rem .55rem;
+}
+.settings__row > select { width: auto; max-width: 100%; }
+.settings [type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--fg); }
+.settings textarea { resize: vertical; font-size: max(.86rem, 16px); }
+.settings__row { display: flex; gap: .55rem; flex-wrap: wrap; }
+.settings__row:last-child { justify-content: flex-end; }
+.settings summary { padding-block: .45rem; cursor: pointer; }
+.form-status { font-size: .86rem; color: var(--muted); overflow-wrap: anywhere; }
+.form-status:empty { display: none; }
+.milestone-field { display: grid; gap: .5rem; border-top: 1px solid var(--line); padding-block: .65rem; }
+.milestone-field > button { justify-self: start; font-size: .8rem; }
+#archive-list { list-style: none; padding: 0; }
+#archive-list li { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem; overflow-wrap: anywhere; padding-block: .25rem; }
+.widget-config { border-top: 1px solid var(--line); }
+.widget-config[open] { padding-block-end: .85rem; }
+.widget-config > div { margin-block-start: .55rem; }
+.widget-config > .widget-fields:empty { display: none; }
+.settings [aria-invalid="true"], .settings :user-invalid { border-color: var(--fg); }

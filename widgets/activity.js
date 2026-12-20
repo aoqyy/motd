@@ -12,8 +12,8 @@ function cleanGithubUser(raw) {
 }
 
 // public contributions for the last year: { total, days: [{ date, count, level }] }
-async function fetchActivity(user) {
-  const res = await fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(user)}?y=last`);
+async function fetchActivity(user, signal) {
+  const res = await fetchIntegration(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(user)}?y=last`, { signal });
   if (!res.ok) {
     const error = new Error(`activity failed: ${res.status}`);
     error.status = res.status;
@@ -21,13 +21,15 @@ async function fetchActivity(user) {
   }
   const json = await res.json();
   if (!Array.isArray(json.contributions)) throw Object.assign(new Error("bad response"), { status: 404 });
-  return { total: json.total?.lastYear ?? 0, days: json.contributions };
+  const days = json.contributions.filter((day) => calendarDate(day?.date) &&
+    Number.isInteger(day.level) && day.level >= 0 && day.level <= 4 && Number.isFinite(day.count)).slice(-370);
+  return { total: Number.isFinite(json.total?.lastYear) ? json.total.lastYear : 0, days };
 }
 
 function readActivityCache(user) {
   try {
     const cache = JSON.parse(localStorage.getItem(ACTIVITY_CACHE_KEY));
-    return cache && cache.user === user ? cache : null;
+    return cache?.user === user && Array.isArray(cache.activity?.days) ? cache : null;
   } catch {
     return null;
   }
@@ -35,7 +37,7 @@ function readActivityCache(user) {
 
 function writeActivityCache(user, activity) {
   const cache = { user, time: Date.now(), activity };
-  localStorage.setItem(ACTIVITY_CACHE_KEY, JSON.stringify(cache));
+  cacheLocal(ACTIVITY_CACHE_KEY, cache);
 }
 
 function initActivity(el) {
@@ -44,7 +46,7 @@ function initActivity(el) {
       <h2>activity</h2>
       <span class="activity__total muted"></span>
     </div>
-    <div class="activity__grid"></div>
+    <div class="activity__grid" aria-hidden="true"></div>
     <p class="activity__msg muted">// loading…</p>`;
 }
 
@@ -66,9 +68,11 @@ function showActivity(el, user, activity, note) {
       cell(`activity__cell l${day.level}`, `${day.count} on ${day.date}`)),
   ];
 
-  el.querySelector(".activity__grid").replaceChildren(...cells);
+  const grid = el.querySelector(".activity__grid");
+  grid.style.setProperty("--weeks", Math.max(53, Math.ceil(cells.length / 7)));
+  grid.replaceChildren(...cells);
   el.querySelector(".activity__total").textContent =
-    `${activity.total} contributions in the last year · @${user}${note ? ` · ${note}` : ""}`;
+    `${activity.total} ${activity.total === 1 ? "contribution" : "contributions"} in the last year · @${user}${note ? ` · ${note}` : ""}`;
   el.querySelector(".activity__msg").hidden = true;
 }
 
@@ -80,26 +84,43 @@ function showActivityMessage(el, text) {
   msg.textContent = `// ${text}`;
 }
 
-async function updateActivity(el, data) {
-  const user = cleanGithubUser(data.github);
+async function updateActivity(el, user, signal) {
   if (!user) {
-    showActivityMessage(el, "set your github username: activity <name>");
+    showActivityMessage(el, "Set a GitHub username in Settings or type activity <name>.");
     return;
   }
 
   const cache = readActivityCache(user);
+  if (!navigator.onLine) {
+    if (cache) showActivity(el, user, cache.activity, "cached · offline");
+    else showActivityMessage(el, "Offline · activity unavailable");
+    return;
+  }
   if (cache && Date.now() - cache.time < ACTIVITY_TTL) {
     showActivity(el, user, cache.activity);
     return;
   }
 
+  if (cache) showActivity(el, user, cache.activity, "cached");
+  else showActivityMessage(el, `Loading @${user}…`);
   try {
-    const activity = await fetchActivity(user);
+    const activity = await fetchActivity(user, signal);
+    if (signal.aborted) return;
     writeActivityCache(user, activity);
     showActivity(el, user, activity);
   } catch (e) {
-    if (cache) showActivity(el, user, cache.activity, "offline");
+    if (signal.aborted) return;
+    if (cache) showActivity(el, user, cache.activity, "cached · update failed");
     else if (e.status === 404) showActivityMessage(el, `user not found: ${user}`);
     else showActivityMessage(el, "activity is unavailable right now");
   }
+}
+
+function createActivity(el) {
+  initActivity(el);
+  return timedWidget((config, signal) => updateActivity(el, config.username || data.github, signal), {
+    interval: () => ACTIVITY_TTL,
+    key: (config) => config.username || data.github,
+    refreshOnConnect: true,
+  });
 }
