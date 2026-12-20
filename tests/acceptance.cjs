@@ -138,7 +138,10 @@ async function dashboardStartup(browser) {
   const context = await browser.newContext({ serviceWorkers: "block" });
   await routeApis(context);
   await context.route("**/core/fullscreen.js", (route) => route.abort());
-  await context.addInitScript((data) => localStorage.setItem("motd:data", JSON.stringify(data)), legacyData);
+  await context.addInitScript((data) => {
+    localStorage.setItem("motd:data", JSON.stringify(data));
+    Object.defineProperty(window, "fullscreen", { value: null, configurable: false });
+  }, legacyData);
   const page = await context.newPage({ viewport: { width: 1366, height: 768 } });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -153,6 +156,46 @@ async function dashboardStartup(browser) {
 
   await context.close();
   console.log("The dashboard starts with migrated data when the former fullscreen script cannot load");
+}
+
+async function dashboardIsolation(browser) {
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  await routeApis(context);
+  await context.addInitScript((data) => {
+    const setItem = Storage.prototype.setItem;
+    setItem.call(localStorage, "motd:data", JSON.stringify(data));
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "motd:v2") throw new DOMException("Test storage denial", "QuotaExceededError");
+      setItem.call(this, key, value);
+    };
+    Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+      construct(target, args) {
+        if (args[1]?.weekday === "long") throw new RangeError("Test clock initialization failure");
+        return Reflect.construct(target, args);
+      },
+    });
+  }, legacyData);
+  const page = await context.newPage({ viewport: { width: 1366, height: 768 } });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto(baseURL);
+  await page.getByText("Keep | the title", { exact: true }).waitFor();
+  await page.getByText("This widget could not load.", { exact: true }).waitFor();
+  assert.match(await page.locator(".scene h2").innerText(), /Orbit/i);
+
+  await modeButton(page, "Study").click();
+  assert.equal(await modeButton(page, "Study").getAttribute("aria-pressed"), "true");
+  assert.match(await page.locator(".scene h2").innerText(), /Wave/i);
+  assert.match(await page.locator("#output").innerText(), /Mode changed for this session/);
+  await command(page, "mode dev");
+  assert.equal(await modeButton(page, "Dev").getAttribute("aria-pressed"), "true");
+  assert.match(await page.locator("#output").innerText(), /Dev · for this session/);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("motd:data"))), legacyData);
+  assert.deepEqual(errors, []);
+
+  await context.close();
+  console.log("Clock failures and unavailable storage do not stop the dashboard or mode switching");
 }
 
 async function dataAndEditing(browser, legacyKey) {
@@ -351,6 +394,7 @@ async function offline(browser) {
   try {
     await responsive(browser);
     await dashboardStartup(browser);
+    await dashboardIsolation(browser);
     await fullscreen(browser, false);
     await fullscreen(browser, true);
     await dataAndEditing(browser, "motd:data");

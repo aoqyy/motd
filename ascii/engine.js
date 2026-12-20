@@ -155,7 +155,7 @@ function createAscii(el) {
   const pause = el.querySelector(".ascii-pause");
   const canvas = el.querySelector("canvas");
   const context = canvas.getContext("2d", { alpha: true });
-  const cleanup = fullscreen.attach(el, el.querySelector(".ascii-expand"));
+  const cleanup = motdFullscreen.attach(el, el.querySelector(".ascii-expand"));
   const engine = context ? asciiEngine(canvas, context) : null;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let config;

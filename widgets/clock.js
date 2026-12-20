@@ -16,7 +16,6 @@ function createClock(el) {
       <p class="clock-overview muted" hidden></p>
       <ul class="clock-zones"></ul>
     </div>`;
-  const cleanup = fullscreen.attach(el, el.querySelector("button"));
   const digits = el.querySelector(".clock-digits");
   const clockTime = el.querySelector("time");
   const period = el.querySelector(".clock-period");
@@ -25,6 +24,7 @@ function createClock(el) {
   const overview = el.querySelector(".clock-overview");
   const zones = el.querySelector(".clock-zones");
   const dateFormat = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" });
+  const cleanup = motdFullscreen.attach(el, el.querySelector("button"));
   let formatters;
   let previous = "";
   let overviewMinute;

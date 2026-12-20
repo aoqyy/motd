@@ -1,5 +1,5 @@
 // Fullscreen is part of the dashboard script so widgets can start in a single load.
-const fullscreen = (() => {
+const motdFullscreen = (() => {
   let fallback = null;
   let origin = null;
   let previous = null;
@@ -137,10 +137,37 @@ function createDashboard(container, registry) {
   let modeId;
   let empty;
 
+  function dispose(entry) {
+    const lifecycle = entry.lifecycle;
+    entry.lifecycle = null;
+    entry.observer?.disconnect();
+    lifecycle?.destroy?.();
+  }
+
+  function runWidget(entry, action) {
+    try {
+      action();
+    } catch (error) {
+      const { element } = entry;
+      const type = element.dataset.widget;
+      console.error(`Could not display MOTD widget ${type}`, error);
+      try { dispose(entry); } catch (cleanupError) {
+        console.warn(`Could not dispose of MOTD widget ${type}`, cleanupError);
+      }
+
+      const title = document.createElement("h2");
+      title.textContent = WIDGET_NAMES[type];
+      const status = document.createElement("p");
+      status.className = "muted";
+      status.textContent = "This widget could not load.";
+      element.replaceChildren(title, status);
+    }
+  }
+
   function updateVisibility() {
-    const expanded = fullscreen.current();
-    for (const { element, lifecycle } of active.values()) {
-      lifecycle.setVisible?.(!document.hidden && (!expanded || expanded === element));
+    const expanded = motdFullscreen.current();
+    for (const entry of active.values()) {
+      runWidget(entry, () => entry.lifecycle?.setVisible?.(!document.hidden && (!expanded || expanded === entry.element)));
     }
   }
 
@@ -148,10 +175,9 @@ function createDashboard(container, registry) {
     const needed = new Set(mode.widgets.map((widget) => widget.type));
     for (const [type, entry] of active) {
       if (needed.has(type)) continue;
-      entry.observer?.disconnect();
-      entry.lifecycle.destroy?.();
-      entry.element.remove();
       active.delete(type);
+      runWidget(entry, () => dispose(entry));
+      entry.element.remove();
     }
 
     if (mode.widgets.length) {
@@ -172,25 +198,31 @@ function createDashboard(container, registry) {
         element.className = "panel";
         element.dataset.widget = type;
         element.setAttribute("aria-label", WIDGET_NAMES[type]);
-        const lifecycle = registry[type](element);
-        const observer = lifecycle.resize && new ResizeObserver(lifecycle.resize);
-        observer?.observe(element);
-        entry = { element, lifecycle, observer };
+        entry = { element };
         active.set(type, entry);
       }
 
-      const { element, lifecycle } = entry;
+      const { element } = entry;
       element.style.setProperty("--span", span);
       element.style.setProperty("--rows", tall ? 2 : 1);
       element.style.setProperty("--tablet-span", span === 12 ? 12 : 6);
       const position = container.children[index];
       if (position !== element) container.insertBefore(element, position ?? null);
-      const nextConfig = JSON.stringify(widget.config ?? {});
-      if (entry.config !== nextConfig) {
-        entry.config = nextConfig;
-        lifecycle.configure?.(widgetConfig(type, widget.config));
-      }
-      lifecycle.update?.();
+      runWidget(entry, () => {
+        if (!entry.lifecycle) {
+          entry.lifecycle = registry[type](element);
+          entry.observer = entry.lifecycle.resize && new ResizeObserver(entry.lifecycle.resize);
+          entry.observer?.observe(element);
+          entry.config = undefined;
+        }
+
+        const nextConfig = JSON.stringify(widget.config ?? {});
+        if (entry.config !== nextConfig) {
+          entry.lifecycle.configure?.(widgetConfig(type, widget.config));
+          entry.config = nextConfig;
+        }
+        entry.lifecycle.update?.();
+      });
     });
 
     updateVisibility();
@@ -203,13 +235,13 @@ function createDashboard(container, registry) {
     }
   }
 
+  function updateConnection() {
+    for (const entry of active.values()) runWidget(entry, () => entry.lifecycle?.online?.());
+  }
+
   document.addEventListener("visibilitychange", updateVisibility);
   document.addEventListener("motd:fullscreen", updateVisibility);
-  window.addEventListener("online", () => {
-    for (const { lifecycle } of active.values()) lifecycle.online?.();
-  });
-  window.addEventListener("offline", () => {
-    for (const { lifecycle } of active.values()) lifecycle.online?.();
-  });
+  window.addEventListener("online", updateConnection);
+  window.addEventListener("offline", updateConnection);
   return { show };
 }

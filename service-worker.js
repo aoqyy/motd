@@ -8,10 +8,10 @@ const SHELL = [
   "index.html", "style.css", "styles/dashboard.css", "styles/widgets.css", "styles/settings.css",
   "manifest.webmanifest", "docs/favicon.svg", "assets/icons/motd-192.png", "assets/icons/motd-512.png",
   "assets/fonts/JetBrainsMono.woff2",
-  "app.js", "data.example.js", "storage.js", "settings.js", "mode-editor.js", "terminal.js", "pwa.js",
-  "core/modes.js", "core/dashboard.js",
-  "ascii/engine.js", "ascii/scenes.js",
-  "widgets/clock.js", "widgets/deadlines.js", "widgets/weather.js", "widgets/links.js",
+  "app.js?v=2.0.1", "data.example.js", "storage.js", "settings.js", "mode-editor.js", "terminal.js?v=2.0.1", "pwa.js",
+  "core/modes.js?v=2.0.1", "core/dashboard.js",
+  "ascii/engine.js?v=2.0.1", "ascii/scenes.js",
+  "widgets/clock.js?v=2.0.1", "widgets/deadlines.js", "widgets/weather.js", "widgets/links.js",
   "widgets/activity.js", "widgets/progress.js", "widgets/releases.js", "widgets/scratchpad.js",
 ].map(url);
 const assets = new Set(SHELL);
@@ -35,7 +35,7 @@ self.addEventListener("fetch", (event) => {
   const requested = new URL(event.request.url);
   requested.search = "";
   const navigation = event.request.mode === "navigate" && (requested.href === SCOPE || requested.href === INDEX);
-  const target = navigation ? INDEX : requested.href;
+  const target = navigation ? INDEX : event.request.url;
   if (!assets.has(target)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);

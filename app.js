@@ -41,11 +41,18 @@ function applyState(next, silent = false) {
   if (!silent) renderDashboard(previous);
 }
 
-function commitState(patch, { silent = false } = {}) {
+function commitState(patch, { silent = false, allowUnsaved = false } = {}) {
   const next = { ...state, ...patch };
-  // Persist the whole backup in one write before updating any displayed state.
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  let saved = true;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch (error) {
+    if (!allowUnsaved) throw error;
+    saved = false;
+    console.warn("Could not save the selected MOTD mode", error);
+  }
   applyState(next, silent);
+  return saved;
 }
 
 function editData(change, extra = {}) {

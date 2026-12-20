@@ -123,11 +123,10 @@ function getMode(query) {
 
 function selectMode(id) {
   const mode = getMode(id);
-  if (!mode) return false;
-  if (state.preferences.activeMode !== mode.id) {
-    commitState({ preferences: { ...state.preferences, activeMode: mode.id } });
-  }
-  return true;
+  if (!mode) return null;
+  const saved = state.preferences.activeMode === mode.id ||
+    commitState({ preferences: { ...state.preferences, activeMode: mode.id } }, { allowUnsaved: true });
+  return { saved };
 }
 
 function renderModeButtons() {
@@ -141,8 +140,13 @@ function renderModeButtons() {
     button.textContent = mode.name;
     button.setAttribute("aria-pressed", String(mode.id === state.preferences.activeMode));
     button.addEventListener("click", () => {
-      try { selectMode(mode.id); }
-      catch { $("output").textContent = "Could not save the mode. Browser storage may be full or disabled."; }
+      try {
+        const selection = selectMode(mode.id);
+        if (selection?.saved === false) $("output").textContent = "Mode changed for this session. Browser storage is unavailable.";
+      } catch (error) {
+        console.error("Could not switch MOTD modes", error);
+        $("output").textContent = "Could not switch modes.";
+      }
     });
     return button;
   });

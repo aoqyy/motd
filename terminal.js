@@ -210,8 +210,9 @@ const COMMANDS = {
       return state.preferences.modes.map((mode) =>
         `${mode.id === activeMode().id ? ">" : " "} ${mode.name}`).join("\n");
     }
-    if (!selectMode(query)) return `✗ unknown mode: ${query}`;
-    return `→ ${activeMode().name}`;
+    const selection = selectMode(query);
+    if (!selection) return `✗ unknown mode: ${query}`;
+    return `→ ${activeMode().name}${selection.saved ? "" : " · for this session"}`;
   },
 
   widget(args) {
@@ -230,7 +231,7 @@ const COMMANDS = {
     if (!["ascii", "clock"].includes(target)) return "✗ usage: fullscreen [ascii | clock]";
     const panel = document.querySelector(`[data-widget="${target}"]`);
     if (!panel) return `✗ add ${WIDGET_NAMES[target]} in Edit modes`;
-    fullscreen.toggle(panel);
+    motdFullscreen.toggle(panel);
     return "";
   },
 };
@@ -392,7 +393,7 @@ cmdInput.addEventListener("focus", updateGhost);
 
 // typing anywhere on the page goes to the terminal
 document.addEventListener("keydown", (e) => {
-  if (fullscreen.current() || document.querySelector("dialog[open]")) return;
+  if (motdFullscreen.current() || document.querySelector("dialog[open]")) return;
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   if (e.target.closest?.("input, textarea, select, button, a, summary, [contenteditable]")) return;
   if (e.key.length !== 1 || e.key === " ") return;
