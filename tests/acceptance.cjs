@@ -238,11 +238,12 @@ async function dataAndEditing(browser, legacyKey) {
   const original = await page.evaluate(() => localStorage.getItem("motd:v2"));
   const bad = JSON.parse(original);
   bad.preferences.modes[0].widgets[0].span = 99;
-  for (const payload of [bad, { ...legacyData, links: [{ title: "unsafe", url: "javascript:alert(1)" }] }]) {
+  for (const payload of [{}, { unrelated: true }, bad, { ...legacyData, links: [{ title: "unsafe", url: "javascript:alert(1)" }] }]) {
     await page.locator("#import-file").setInputFiles({
       name: "invalid.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(payload)),
     });
     await settings.getByText(/Backup could not be imported/).waitFor();
+    await page.waitForFunction(() => document.getElementById("import-file").files.length === 0);
     assert.equal(await page.evaluate(() => localStorage.getItem("motd:v2")), original);
   }
   const saved = page.waitForEvent("download");
