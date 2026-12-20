@@ -134,6 +134,27 @@ async function fullscreen(browser, fallback) {
   console.log(`${fallback ? "In-page" : "Native"} fullscreen fills the viewport, expands the ASCII grid and restores on Escape`);
 }
 
+async function dashboardStartup(browser) {
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  await routeApis(context);
+  await context.route("**/core/fullscreen.js", (route) => route.abort());
+  await context.addInitScript((data) => localStorage.setItem("motd:data", JSON.stringify(data)), legacyData);
+  const page = await context.newPage({ viewport: { width: 1366, height: 768 } });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto(baseURL);
+  await page.getByText("Keep | the title", { exact: true }).waitFor();
+  assert.deepEqual((await readDashboard(page)).map(([type]) => type), ["clock", "ascii", "deadlines", "weather", "links"]);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("motd:data"))), legacyData);
+  await modeButton(page, "Study").click();
+  assert.match(await page.locator(".scene h2").innerText(), /Wave/i);
+  assert.deepEqual(errors, []);
+
+  await context.close();
+  console.log("The dashboard starts with migrated data when the former fullscreen script cannot load");
+}
+
 async function dataAndEditing(browser, legacyKey) {
   const context = await browser.newContext({ acceptDownloads: true, reducedMotion: "reduce", colorScheme: "light" });
   await routeApis(context);
@@ -329,6 +350,7 @@ async function offline(browser) {
   const browser = await chromium.launch();
   try {
     await responsive(browser);
+    await dashboardStartup(browser);
     await fullscreen(browser, false);
     await fullscreen(browser, true);
     await dataAndEditing(browser, "motd:data");

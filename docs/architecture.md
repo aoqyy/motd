@@ -5,7 +5,7 @@ MOTD is a static application. Classic scripts at the end of `index.html` allow d
 | Area | Files | Responsibility |
 | --- | --- | --- |
 | Application | `index.html`, `app.js`, `core/modes.js` | Application shell, state commits, preset layouts and configuration definitions |
-| Dashboard | `core/registry.js`, `core/fullscreen.js`, `style.css`, `styles/` | Adaptive grid, widget lifecycle, appearance, native fullscreen and the in-page fallback |
+| Dashboard | `core/dashboard.js`, `style.css`, `styles/` | Adaptive grid, widget lifecycle, appearance, native fullscreen and the in-page fallback |
 | User controls | `terminal.js`, `settings.js`, `mode-editor.js` | Terminal, dashboard data, preferences, backups and draft-mode editing |
 | Widgets | `widgets/` | Renderers and integration clients for each widget |
 | ASCII | `ascii/engine.js`, `ascii/scenes.js` | Font-metric character grid, frame scheduling, scene sampling and torus depth buffer |

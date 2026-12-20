@@ -1,7 +1,7 @@
 // Bump the shell version when changing a precached asset so open tabs use a coherent build.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = `motd-shell:${SCOPE}:`;
-const CACHE_NAME = `${CACHE_PREFIX}2.0.0`;
+const CACHE_NAME = `${CACHE_PREFIX}2.0.1`;
 const url = (path) => new URL(path, SCOPE).href;
 const INDEX = url("index.html");
 const SHELL = [
@@ -9,7 +9,7 @@ const SHELL = [
   "manifest.webmanifest", "docs/favicon.svg", "assets/icons/motd-192.png", "assets/icons/motd-512.png",
   "assets/fonts/JetBrainsMono.woff2",
   "app.js", "data.example.js", "storage.js", "settings.js", "mode-editor.js", "terminal.js", "pwa.js",
-  "core/modes.js", "core/registry.js", "core/fullscreen.js",
+  "core/modes.js", "core/dashboard.js",
   "ascii/engine.js", "ascii/scenes.js",
   "widgets/clock.js", "widgets/deadlines.js", "widgets/weather.js", "widgets/links.js",
   "widgets/activity.js", "widgets/progress.js", "widgets/releases.js", "widgets/scratchpad.js",
